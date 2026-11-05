@@ -1,0 +1,71 @@
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+    font=\sffamily,
+    node distance=0.28cm,
+    layer_box/.style={
+        rectangle,
+        rounded corners=4pt,
+        line width=1.1pt,
+        text width=7.4cm,
+        minimum height=1.65cm,
+        align=center,
+        inner xsep=8pt,
+        inner ysep=7pt
+    }
+]
+
+    % Paleta Colorblind-Safe (Okabe-Ito / Paul Tol)
+    \definecolor{cvdWine}{HTML}{882255}   % Nível 4: Roxo/Vinho escuro
+    \definecolor{cvdAmber}{HTML}{B85A00}  % Nível 3: Âmbar/Laranja escuro
+    \definecolor{cvdBlue}{HTML}{0072B2}   % Nível 2: Azul safira
+    \definecolor{cvdTeal}{HTML}{00796B}   % Nível 1: Verde-azulado (Teal)
+
+    % Camada 1: Hardware e Host Físico (Base)
+    \node[layer_box, fill=cvdTeal!10, draw=cvdTeal] (l1) {
+        {\color{cvdTeal!90!black}\textbf{\small 1. Hardware and Physical Host Level}}\\[3pt]
+        {\color{black!85}\scriptsize\textbf{Low Overhead \textbar\ Zero Software-Induced Artifacts}}\\[2pt]
+        {\color{black!75}\scriptsize Examples: LO-PHI, bus sampling, hardware energy counters}
+    };
+
+    % Camada 2: Kernel e SO
+    \node[layer_box, fill=cvdBlue!10, draw=cvdBlue, above=of l1] (l2) {
+        {\color{cvdBlue!90!black}\textbf{\small 2. Kernel and Operating System Level}}\\[3pt]
+        {\color{black!85}\scriptsize\textbf{OS Visibility \textbar\ System Calls (Syscalls)}}\\[2pt]
+        {\color{black!75}\scriptsize Examples: eBPF, DTrace, SystemTap, syscalls, I/O, scheduling}
+    };
+
+    % Camada 3: VM e Runtime
+    \node[layer_box, fill=cvdAmber!10, draw=cvdAmber, above=of l2] (l3) {
+        {\color{cvdAmber!90!black}\textbf{\small 3. Virtual Machine and Runtime Level}}\\[3pt]
+        {\color{black!85}\scriptsize\textbf{Language Runtime Visibility \textbar\ GC \textbar\ JIT}}\\[2pt]
+        {\color{black!75}\scriptsize Examples: JVM events, object allocation, GC, middleware}
+    };
+
+    % Camada 4: Aplicação e Bytecode (Topo)
+    \node[layer_box, fill=cvdWine!10, draw=cvdWine, above=of l3] (l4) {
+        {\color{cvdWine!90!black}\textbf{\small 4. Application and Bytecode Level}}\\[3pt]
+        {\color{black!85}\scriptsize\textbf{High Semantic Richness \textbar\ Highest Execution Overhead}}\\[2pt]
+        {\color{black!75}\scriptsize Examples: In-code/bytecode probes, variables, Zipkin, SPADE}
+    };
+
+    % Eixo Esquerdo: Riqueza Semântica (Seta contínua ancorada na altura exata das caixas)
+    \draw[-{Stealth[length=3.0mm, width=2.3mm]}, line width=1.4pt, draw=cvdWine]
+        ([xshift=-0.45cm]l1.south west) -- ([xshift=-0.45cm]l4.north west)
+        node[midway, above, rotate=90, font=\sffamily\bfseries\scriptsize, text=cvdWine!95!black] {
+            Semantic Richness \& Business Details
+        };
+
+    % Eixo Direito: Visibilidade do Sistema e Baixo Overhead (Seta tracejada para dupla distinção visual)
+    \draw[-{Stealth[length=3.0mm, width=2.3mm]}, line width=1.4pt, densely dashed, draw=cvdTeal]
+        ([xshift=0.45cm]l4.north east) -- ([xshift=0.45cm]l1.south east)
+        node[midway, above, rotate=-90, font=\sffamily\bfseries\scriptsize, text=cvdTeal!95!black] {
+            System Visibility \& Low Perturbation (Overhead)
+        };
+
+\end{tikzpicture}%
+}
+\caption{Hierarchy of instrumentation levels and observability trade-offs between semantic depth and performance perturbation.}
+\label{fig:instrumentation-hierarchy}
+\end{figure}

@@ -1,0 +1,25 @@
+\begin{table*}[t]
+\centering
+\caption{Synthetic and Comparative Mapping of Instrumentation Approaches in the Literature ($N=19$)}
+\label{tab:analise_comparativa}
+\footnotesize
+\renewcommand{\arraystretch}{0.92}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.4cm} >{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{1.8cm}}
+\toprule
+\textbf{Level / Layer} & \textbf{Tools / Proposals} & \textbf{Observability Characteristics} & \textbf{Performance Impact} & \textbf{Primary Use Cases} & \textbf{Refs. \& Years} \\
+\midrule
+Hardware \& Physical Host & LO-PHI, HPC Power Measurement & Volatile/non-volatile memory introspection; zero software artifacts; bus-level power metrics. & Zero perturbation on target software; minimal hardware artifacts. & Malware analysis, cybersecurity anti-evasion, and HPC energy auditing. &~\cite{spensky_2016} (2016),~\cite{ilsche_2020} (2020) \\
+\addlinespace[2pt]
+Kernel \& Operating System & DTrace, eBPF, SystemTap, BPF Tools & Unified kernel/user-space tracing; tens of thousands of dynamic probes; syscall and I/O visibility. & Zero probe effect when disabled (DTrace); low overhead via in-kernel aggregation. & Systemic production diagnosis, latency analysis, and lock/resource contention. &~\cite{cantrill_2004} (2004),~\cite{cantrill_2006} (2006),~\cite{gregg_2019} (2019),~\cite{volpert_2025} (2025) \\
+\addlinespace[2pt]
+VM \& Runtime & Layered JVM Arch., Dynamic Middleware & Object allocation tracking, JIT compilation, GC events, and thread synchronization. & Variable overhead per layer; requires sampling or conditional activation. & Production-scale telemetry; diagnostics in Java and componentized middleware. &~\cite{reilly_2006} (2006),~\cite{ghanta_2017} (2017) \\
+\addlinespace[2pt]
+Application \& Bytecode & SPADE, Zipkin, eGPU, Bytecode VarMon, App Tuning & Variable-level visibility, end-to-end distributed request tracing, GPU telemetry, and code hot spots. & Medium to high overhead; demands strict granularity balancing. & Root cause localization, microservices, semantic debugging, and GPU offloading. &~\cite{brown_2003} (2003),~\cite{vysocky_2019} (2020),~\cite{marvis_2024} (2024),~\cite{wang_2025} (2025),~\cite{yang_2025} (2025) \\
+\addlinespace[2pt]
+Adaptive \& Cost-Aware & Cost-Aware Framework, Adaptive Mon., MicroRCA, NEOS, EXIST & On-demand probe activation; anomaly-driven sampling; OS metric correlation without code changes. & Negligible overhead in normal operation; conditional cost during anomalies. & Edge computing, datacenters, and automated root cause localization. &~\cite{mos_2004} (2004),~\cite{wu_2020} (2020),~\cite{haghshenas_2023} (2023),~\cite{kumar_2023} (2023),~\cite{wang_hou_2025} (2025) \\
+\addlinespace[2pt]
+Resilience \& AIOps & Cloud Resilience Architecture & Machine learning-assisted failure prediction and proactive anomaly mitigation. & Computational costs offloaded to out-of-band predictive algorithms. & High-availability cloud platforms and predictive resilience. &~\cite{jalukuri_2025} (2025) \\
+\bottomrule
+\end{tabularx}
+\end{table*}
