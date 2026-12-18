@@ -1,54 +1,58 @@
-# Protocolo de Revisão Rápida — Parsifal Export
+# Rapid Review Protocol — Parsifal Export
 
-**Título:** Níveis de Instrumentação e seu Impacto na Observabilidade: Uma Revisão da Literatura Científica
-**Autores:** Fagner Silva, Jackson Raniel, Vinícius Cardoso Garcia
-**Data de Registro:** 15 de Janeiro de 2026
-**Ferramenta de Gestão:** Parsifal (parsifal.co)
+**Title:** Multi-Layer Instrumentation and Performance Impact in System Observability: A Rapid Review  
+**Authors:** Omitted for double-anonymous review  
+**Registration Date:** January 15, 2026  
+**Review Management Platform:** Parsifal (parsifal.co)
 
 ---
 
-## 1. Objetivos do Estudo
-Mapear e analisar o panorama atual das abordagens e níveis de instrumentação de sistemas computacionais, avaliando suas capacidades diagnósticas e os compromissos (*trade-offs*) em relação ao *overhead* de desempenho e consumo de recursos.
+## 1. Study Objective
+To map and analyze multi-layer instrumentation approaches across the computing stack, evaluating their observability characteristics, empirical performance overhead (probe effect), and dynamic reconfiguration strategies that balance diagnostic depth against resource constraints.
 
-## 2. Questões de Pesquisa (Research Questions - RQs)
-- **RQ01:** Quais níveis de instrumentação existem e quais características de observabilidade cada um fornece?
-- **RQ02:** Como diferentes abordagens de instrumentação impactam o desempenho do sistema e a utilização de recursos?
-- **RQ03:** Quais estratégias e melhores práticas permitem uma observabilidade eficaz minimizando a sobrecarga de desempenho?
+## 2. Research Questions (RQs)
+- **RQ01:** What instrumentation levels exist across the computing stack, and what observability characteristics does each provide?
+- **RQ02:** How do different instrumentation approaches impact system performance and resource utilization?
+- **RQ03:** What dynamic reconfiguration strategies and best practices enable effective observability while minimizing runtime overhead?
 
-## 3. Estratégia de Busca
-### String Principal:
+## 3. Search Strategy
+### Primary Search String
 `("observability" OR "monitoring") AND ("instrumentation" OR "profiling" OR "tracing") AND ("performance impact" OR "overhead" OR "resource utilization")`
 
-### Bases de Dados Consultadas:
+### Scientific Databases Queried
 1. IEEE Xplore
 2. ACM Digital Library
 3. SpringerLink
 4. ScienceDirect
 
-### Recorte Temporal:
-2003 – 2025
+### Timeframe
+**2003–2025** (spanning foundational dynamic tracing milestones such as SPADE 2003 and DTrace 2004 through 2025 eBPF/GPU observability advances).
 
-## 4. Critérios de Elegibilidade
+## 4. Eligibility Criteria
 
-### Critérios de Inclusão (IC):
-- **IC01:** Foco primário em observabilidade e técnicas de instrumentação para sistemas de software.
-- **IC02:** Contexto relacionado a camadas da pilha computacional (hardware, kernel, runtime ou aplicação).
-- **IC03:** Avaliação empírica ou quantificação de sobrecarga (*overhead* de CPU, latência, memória ou vazão).
-- **IC04:** Proposta ou análise de ferramentas, *frameworks* ou arquiteturas de telemetria.
-- **IC05:** Artigos publicados no recorte temporal de 2003 a 2025.
-- **IC06:** Artigos redigidos nos idiomas inglês ou português.
+### Inclusion Criteria (IC)
+- **IC01:** Primary focus on software observability and instrumentation techniques.
+- **IC02:** Architectural scope addressing computing stack layers (hardware, kernel/OS, VM/runtime, or application/bytecode).
+- **IC03:** Empirical evaluation or quantification of performance overhead (CPU, latency, memory, or throughput).
+- **IC04:** Proposal or analysis of telemetry tools, frameworks, or architectures.
+- **IC05:** Peer-reviewed studies published between 2003 and 2025.
+- **IC06:** Full-text manuscripts written in English or Portuguese.
 
-### Critérios de Exclusão (EC):
-- **EC01:** Artigos duplicados entre as bases científicas.
-- **EC02:** Literatura cinzenta informal e comercial (*gray literature*, e.g., posts de blogs corporativos, fóruns técnicos, manuais comerciais de fornecedores e relatórios de marketing industrial).
-- **EC03:** Foco exclusivo em monitoramento operacional genérico sem abordar conceitos ou *trade-offs* de instrumentação e observabilidade.
-- **EC04:** Estudos onde a instrumentação é apenas mencionada tangencialmente ou utilizada como ferramenta utilitária secundária, não constituindo a contribuição principal.
-- **EC05:** Trabalhos curtos, resumos expandidos e pôsteres com menos de 4 páginas sem detalhamento metodológico ou validação experimental consolidada.
+### Exclusion Criteria (EC)
+- **EC01:** Duplicate records indexed across multiple databases.
+- **EC02:** Informal gray literature and commercial material (corporate blog posts, technical forums, vendor manuals, and marketing whitepapers).
+- **EC03:** Exclusive focus on generic operational monitoring without addressing instrumentation or observability trade-offs.
+- **EC04:** Studies where instrumentation is mentioned only tangentially or used as a secondary utility rather than a primary contribution.
+- **EC05:** Short papers, extended abstracts, and posters with fewer than 4 pages lacking methodological depth or empirical validation.
 
-## 5. Procedimento de Extração de Dados
-Para cada estudo aprovado na leitura de texto completo, foram extraídos os seguintes campos:
-- Nível de Instrumentação (Hardware, Kernel/SO, VM/Runtime, Aplicação/Bytecode, Adaptativo)
-- Ferramenta / Arquitetura Proposta
-- Granularidade e Métricas de Overhead (CPU, Latência, Memória)
-- Capacidades Diagnósticas e Riqueza Semântica
-- Casos de Uso e Contextos Aplicação
+*Policy on Institutional Theses and Formal Preprints:* Following Rapid Review guidelines (Cartaxo et al., 2018), academic dissertations and formal scientific preprints retrieved via citation-graph snowballing presenting complete quantitative overhead models satisfying IC01 and IC03 are eligible, strictly distinguished from commercial material excluded under EC02.
+
+## 5. Data Extraction and Thematic Synthesis Procedure
+For each primary study retained after full-text assessment ($N = 19$), the following structured fields were extracted and cross-validated by a second researcher:
+- Instrumentation Layer (Hardware/Physical Host, Kernel/OS, VM/Runtime, Application/Bytecode, Adaptive/Cost-Aware, Predictive Resilience)
+- Proposed Tool, Framework, or Architecture
+- Granularity, Binding Policy (Static vs. Dynamic), and Empirical Overhead Metrics (CPU, Latency, Memory) — mapped to **RQ02**
+- Dynamic Reconfiguration and Overhead Mitigation Strategies — mapped to **RQ03**
+- Diagnostic Capabilities, Semantic Richness, and Primary Use Cases — mapped to **RQ01**
+
+Extracted records were synthesized via deductive–inductive thematic coding grounded in the Principle of Orthogonality (Nickerson et al., 2013) to derive the four spatial layers, the six analytical themes of RQ02/RQ03, the eight architectural best practices, and the six future research directions.
