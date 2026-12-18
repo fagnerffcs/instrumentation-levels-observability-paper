@@ -1,0 +1,287 @@
+\documentclass[12pt]{article}
+
+\usepackage{sbc-template}
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, backgrounds, calc}
+\usepackage{xurl}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\sloppy
+
+\title{Multi-Layer Instrumentation and Performance Impact in System Observability: A Rapid Review}
+
+\author{Anonymous Author(s)}
+
+\address{Affiliation omitted for double-anonymous review\\
+\email{anonymous@example.org}}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Distributed software platforms—including cloud-native microservices, collaborative platforms, and high-performance computing (HPC) clusters—rely on observability to maintain operational awareness and diagnose performance anomalies. Achieving effective observability depends on selecting appropriate instrumentation layers across the computing stack while controlling runtime perturbation (the probe effect). Following evidence-based Rapid Review guidelines and PRISMA, we screened 348 records across four scientific databases (2003--2025) and synthesized 19 peer-reviewed primary studies to map instrumentation layers, quantify performance overhead, and identify dynamic mitigation strategies. Grounded in the Principle of Orthogonality, our taxonomy decouples spatial layers (hardware, kernel, runtime, application) from temporal binding, granularity, and activation policies, revealing a shift from static profiling toward dynamic, cost-aware reconfiguration.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:introduction}
+
+Modern software-intensive architectures—spanning cloud-native microservices, distributed collaborative platforms, and high-performance computing (HPC) infrastructures—demand comprehensive observability to maintain reliability, isolate emergent performance anomalies, and optimize resource utilization~\cite{cantrill_2004, marvis_2024, volpert_2025}. In multi-team cloud-native environments, observability telemetry underpins the shared operational \textit{awareness} required for autonomous development and Site Reliability Engineering (SRE) teams to coordinate incident response and platform evolution~\cite{dourish_1992, fuks_2005}. Fundamentally, observability relies on \textbf{instrumentation}: inserting measurement probes that capture execution flows, resource saturation, and behavioral interactions~\cite{waheed_instrumentation, shende_2001}. However, every measurement probe alters the temporal and spatial behavior of the target system—a phenomenon formalized as the \textit{probe effect}~\cite{sivasubramaniam_1994, garcia_2000}—forcing practitioners to navigate a persistent tension between semantic visibility and runtime performance penalty~\cite{shende_2001, haghshenas_2023}.
+
+Selecting the appropriate instrumentation level and its runtime activation policy is therefore a critical architectural decision for performance engineers, SREs, and software architects~\cite{ghanta_2017, vysocky_2019}. Fine-grained application and bytecode instrumentation exposes rich domain semantics and business-logic states~\cite{wang_2025}, whereas kernel-level tracing (e.g., DTrace, eBPF) provides non-intrusive visibility into system calls, process scheduling, and inter-component I/O without modifying application binaries~\cite{cantrill_2004, volpert_2025}. Hardware-level introspection eliminates software-induced artifacts entirely~\cite{spensky_2016, ilsche_2020}, while adaptive monitoring frameworks enable \textbf{operational dynamic reconfiguration}—toggling probe granularity at runtime in response to performance degradation~\cite{mos_2004, haghshenas_2023, ramesh_2025}.
+
+Although recent surveys examine isolated telemetry mechanisms—such as distributed tracing in microservices~\cite{marvis_2024} or standalone eBPF networking~\cite{gregg_2019, volpert_2025}—there remains a lack of vertical, cross-layer syntheses spanning the full computing stack. Specifically, practitioners lack an evidence-based, orthogonal taxonomy~\cite{nickerson_2013} that maps abstraction layers from physical silicon to application bytecode while confronting diagnostic capabilities with empirical overhead quantifications and dynamic mitigation strategies. To deliver timely, practice-oriented evidence supporting instrumentation selection under strict production overhead budgets~\cite{cartaxo_2018}, the objective of this Rapid Review is to synthesize 19 peer-reviewed primary studies (2003--2025) to answer three Research Questions (RQs):
+\begin{itemize}
+    \item \textbf{RQ01:} What instrumentation levels exist across the computing stack, and what observability characteristics does each provide?
+    \item \textbf{RQ02:} How do different instrumentation approaches impact system performance and resource utilization?
+    \item \textbf{RQ03:} What dynamic reconfiguration strategies and best practices enable effective observability while minimizing runtime overhead?
+\end{itemize}
+
+The remainder of this paper is organized as follows: Section~\ref{sec:background} presents the theoretical background and orthogonal taxonomic dimensions; Section~\ref{sec:methodology} details the Rapid Review protocol, search strategy, and thematic synthesis procedure; Section~\ref{sec:levels} characterizes the four spatial instrumentation levels (RQ01); Section~\ref{sec:impact} analyzes observability depth, empirical overhead, and adaptive reconfiguration alongside our comparative mapping (RQ02 and RQ03); Section~\ref{sec:discussions} synthesizes architectural best practices, future research directions, and threats to validity; and Section~\ref{sec:conclusion} concludes by directly answering RQ01--RQ03.
+
+\section{Theoretical Background}
+\label{sec:background}
+
+Computational instrumentation forms the foundation for performance measurement, debugging, and understanding dynamic system behavior~\cite{waheed_instrumentation}. Historically, however, inserting monitoring code has been constrained by the ``probe effect'' or the uncertainty principle of software measurement~\cite{sivasubramaniam_1994, garcia_2000}. This phenomenon establishes that the act of observing a system inevitably alters its temporal and spatial execution behavior: executing probes consumes CPU cycles, pollutes cache lines, introduces contention in synchronization primitives, and may mask or induce artificial anomalies (such as race conditions and latency jitter) that would not occur during unmonitored execution~\cite{sivasubramaniam_1994}.
+
+The severity of the probe effect is closely tied to the ``semantic gap,'' formalized in the seminal work by Shende et al.~\cite{shende_2001}. Successive layers of abstraction—such as hardware, operating systems, virtual machines, and interpreters—create a conceptual distance between the physical execution of machine instructions and high-level application business logic. This gap imposes a fundamental dilemma in observability design: lower layers (hardware and kernel) provide microscopic measurements with minimal temporal perturbation but remain semantically blind to application transaction flows; conversely, upper layers (source code and bytecode) capture complete operational semantics at the cost of higher intrusion and substantial computational overhead~\cite{shende_2001, debes_application}.
+
+The historical evolution of instrumentation reflects ongoing software engineering efforts to mitigate this semantic gap without compromising production performance. Traditional approaches from the 1970s to the 1990s relied on static compile-time instrumentation tailored for homogeneous procedural and parallel systems~\cite{sivasubramaniam_1994}. However, the consolidation of distributed architectures, cloud computing, and microservices introduced operational constraints that rendered static instrumentation prohibitive: strict zero-downtime requirements, technological stack heterogeneity, and workload volatility. These factors drove the development of dynamic instrumentation mechanisms and middleware-based interception~\cite{reilly_2006}, enabling on-demand probe injection and removal without service recompilation or restarts.
+
+Grounded in this theoretical foundation, observability trade-offs can be structured across four fundamental dimensions governed by the \textbf{Principle of Orthogonality} applied to system taxonomy and design~\cite{nickerson_2013}. In software architecture, orthogonality posits that model dimensions must be conceptualized independently and without redundancy, ensuring that an architectural choice along one axis does not impose spurious couplings on the remaining axes. Accordingly, our multidimensional observability framework unfolds across four orthogonal axes:
+\begin{enumerate}
+    \item \textbf{System Layer (Spatial Axis):} The position in the architectural stack where measurements occur (hardware, kernel, language runtime, or application code);
+    \item \textbf{Temporal Characteristics (Binding Axis):} The moment of probe insertion and activation, ranging from static compile-time binding to dynamic runtime instrumentation without service restarts;
+    \item \textbf{Data Granularity (Resolution Axis):} The density of generated telemetry, spanning from low-cost aggregated counters (\textit{coarse-grained}) to event-by-event tracing with full call-context retention (\textit{fine-grained});
+    \item \textbf{Activation Policy (Operational Axis):} The operational regime of measurements, alternating between continuous monitoring (\textit{always-on}) and adaptive or on-demand sampling triggered by performance deviations (\textit{cost-aware}).
+\end{enumerate}
+
+Adopting the Principle of Orthogonality~\cite{nickerson_2013} formulates the observability solution space as a Cartesian product of these four axes. This explains why modern technological advances—such as kernel-level eBPF or dynamic bytecode agents—combine distinct coordinates across these dimensions (e.g., fine-grained dynamic probes in the kernel activated on demand), decoupling a probe's physical location from its sampling policy.
+
+\section{Methodology}
+\label{sec:methodology}
+
+\textbf{Rationale for Adopting a Rapid Review:} Following Cartaxo et al.~\cite{cartaxo_2018}, Rapid Reviews (RRs) are practice-oriented secondary studies designed to deliver rigorous scientific evidence in a timely manner to support practitioners' decision-making within a concrete operational context. In this study, the motivating practical problem is faced by performance engineers, SREs, and cloud-native software architects who must select instrumentation layers (e.g., eBPF vs.\ JVM/bytecode vs.\ application SDKs) and probe activation policies under strict production latency and CPU budgets. Because instrumentation tooling evolves rapidly (e.g., eBPF kernel programs and GPU tracing in 2025), a full multi-year Systematic Literature Review risks obsolescence before informing architectural decisions; an RR balances methodological rigor with timeliness across three sequential phases: planning, execution, and synthesis.
+
+\subsection{Planning Phase and Review Protocol}
+During the planning phase, a formal review protocol was established following the guidelines of Cartaxo et al.~\cite{cartaxo_2018} and registered on the \textit{Parsifal} online platform~\cite{parsifal} to ensure transparency and auditability. Six Inclusion Criteria (IC) were defined: (\textbf{IC01}) primary focus on software observability and instrumentation techniques; (\textbf{IC02}) architectural scope addressing computing stack layers (hardware, kernel, runtime, or application); (\textbf{IC03}) empirical evaluation or quantification of performance overhead (CPU, latency, memory, or throughput); (\textbf{IC04}) proposal or analysis of telemetry tools, frameworks, or architectures; (\textbf{IC05}) peer-reviewed studies published between 2003 and 2025; and (\textbf{IC06}) full-text manuscripts written in English or Portuguese.
+
+Conversely, five Exclusion Criteria (EC) were enforced: (\textbf{EC01}) duplicate records across databases; (\textbf{EC02}) informal gray literature and commercial material (corporate blogs, vendor whitepapers, marketing reports); (\textbf{EC03}) exclusive focus on generic operational monitoring without addressing instrumentation trade-offs; (\textbf{EC04}) studies where instrumentation is mentioned only tangentially as a secondary utility; and (\textbf{EC05}) short papers, extended abstracts, and posters with fewer than 4 pages lacking methodological depth or empirical validation. Following Rapid Review guidelines~\cite{cartaxo_2018}, academic doctoral dissertations and formal scientific preprints retrieved via citation graph expansion presenting complete quantitative models and empirical overhead evaluations (e.g., Haghshenas et al.~\cite{haghshenas_2023}) were eligible when satisfying IC01 and IC03, strictly distinguishing them from commercial material excluded under EC02.
+
+\subsection{Execution Phase and PRISMA Selection Flow}
+The systematic search was executed across four premier Computer Science databases: IEEE Xplore, ACM Digital Library, SpringerLink, and ScienceDirect. The \textbf{2003--2025 timeframe} was selected to span from foundational production dynamic-tracing milestones—specifically multi-layer request tracing (SPADE, 2003~\cite{brown_2003}) and zero-probe-effect dynamic kernel tracing (DTrace, 2004~\cite{cantrill_2004})—through contemporary 2025 advances in eBPF benchmarking~\cite{volpert_2025}, dual-granularity cloud tracing~\cite{ramesh_2025}, and GPU observability~\cite{yang_2025}. The search string was derived iteratively from the three RQs' core constructs (observability domain, probe mechanism, and runtime cost) and applied via full-text indexing:
+\begin{quote}
+\small\texttt{("observability" OR "monitoring") AND ("instrumentation" OR "profiling" OR "tracing") AND ("performance impact" OR "overhead" OR "resource utilization")}
+\end{quote}
+We prioritized \texttt{instrumentation}, \texttt{profiling}, and \texttt{tracing} over \texttt{logging} because our scope targets cross-layer probe mechanisms and execution perturbation across hardware, kernel, runtime, and bytecode tiers rather than textual application log formatting. Synonym sensitivity (e.g., \texttt{performance penalty} or \texttt{performance degradation}) is explicitly addressed in Section~\ref{sec:validity}. Study selection followed PRISMA~\cite{page2021prisma}, as summarized in Table~\ref{tab:prisma_flow_inst}.
+
+\begin{table}[htbp]
+\centering
+\caption{PRISMA Study Selection and Filtering Funnel Metrics ($N=348 \rightarrow 19$)}
+\label{tab:prisma_flow_inst}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}X c@{}}
+\toprule
+\textbf{Selection Phase and Decision Step} & \textbf{Count ($N$)} \\
+\midrule
+1. Records Identified in Scientific Databases (IEEE 124, ACM 102, Springer 76, SciDir 46) & \textbf{348} \\
+2. Deduplication Stage: Duplicates Removed across Databases (EC01) & $-62$ \\
+\quad $\bullet$ Unique Records Retained for Screening & \textbf{286} \\
+3. Title and Abstract Screening: Excluded as Out-of-Scope (Failed IC01--IC03) & $-224$ \\
+\quad $\bullet$ Candidate Records Retained for Full-Text Reading & \textbf{62} \\
+4. Full-Text Eligibility Assessment ($N=62$; 48 Excluded: 18 EC02/05, 21 EC04, 9 IC03) & \textbf{14} \\
+5. Citation Graph Expansion (\textit{Connected Papers} / Forward--Backward Snowballing) & \textbf{+5} \\
+\midrule
+\textbf{6. Final Synthesis Corpus of Primary Studies Included} & \textbf{19} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Data Extraction and Thematic Synthesis}
+Data were systematically extracted by the primary researcher and cross-validated by a second author using structured \textit{Parsifal} forms, capturing abstraction layer definitions (RQ01), empirical CPU/latency/memory measurements (RQ02), and dynamic activation or mitigation mechanisms (RQ03). Ambiguities were resolved through consensus meetings.
+
+To ensure transparent derivation of our taxonomy, results structure, and recommendations, extracted records were analyzed through \textbf{deductive--inductive thematic coding} grounded in Nickerson et al.'s taxonomic method~\cite{nickerson_2013}: (1) primary studies were first mapped deductively onto the four orthogonal axes from Section~\ref{sec:background} (spatial layer, temporal binding, granularity, and activation policy) to classify RQ01 layers; (2) empirical findings on RQ02 and RQ03 were then coded inductively into six recurring analytical themes—visibility depth, diagnostic RCA capability, granularity/aggregation, static vs.\ dynamic binding, overhead quantification, and adaptive cost-aware control—directly structuring Sections~\ref{sec:impact}.1 through~\ref{sec:impact}.6; and (3) recurring trade-offs and open limitations reported across $\ge 2$ studies were synthesized into the eight architectural best practices and six future research directions in Section~\ref{sec:discussions}. Threats to validity are examined after the discussion in Section~\ref{sec:validity}.
+
+\section{Instrumentation Levels (RQ01)}
+\label{sec:levels}
+
+Observability in modern computing systems is enabled by inserting measurement probes across distinct layers of the execution stack~\cite{shende_2001, cantrill_2004}. Each layer offers a unique perspective on system behavior, establishing an inherent trade-off among semantic richness, visibility depth, and induced performance overhead~\cite{haghshenas_2023, vysocky_2019}. Following Nickerson et al.~\cite{nickerson_2013}, the four abstraction levels synthesized from our primary corpus ($N=19$) constitute the \textbf{primary spatial dimension} of observability, organized from physical silicon resources up to application semantics (Figure~\ref{fig:instrumentation-hierarchy}).
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.76\textwidth}{!}{%
+\begin{tikzpicture}[
+    font=\sffamily,
+    node distance=0.28cm,
+    layer_box/.style={
+        rectangle,
+        rounded corners=4pt,
+        line width=1.1pt,
+        text width=7.6cm,
+        minimum height=1.65cm,
+        align=center,
+        inner xsep=8pt,
+        inner ysep=7pt
+    }
+]
+    \definecolor{cvdWine}{HTML}{882255}
+    \definecolor{cvdAmber}{HTML}{B85A00}
+    \definecolor{cvdBlue}{HTML}{0072B2}
+    \definecolor{cvdTeal}{HTML}{00796B}
+
+    \node[layer_box, fill=cvdTeal!10, draw=cvdTeal] (l1) {
+        {\color{cvdTeal!90!black}\textbf{\small 1. Hardware and Physical Host Level}}\\[3pt]
+        {\color{black!85}\scriptsize\textbf{Low Overhead \textbar\ Zero Software-Induced Artifacts}}\\[2pt]
+        {\color{black!75}\scriptsize Examples: LO-PHI, bus sampling, hardware energy counters}
+    };
+    \node[layer_box, fill=cvdBlue!10, draw=cvdBlue, above=of l1] (l2) {
+        {\color{cvdBlue!90!black}\textbf{\small 2. Kernel and Operating System Level}}\\[3pt]
+        {\color{black!85}\scriptsize\textbf{OS Visibility \textbar\ System Calls (Syscalls)}}\\[2pt]
+        {\color{black!75}\scriptsize Examples: eBPF, DTrace, SystemTap, syscalls, I/O, scheduling}
+    };
+    \node[layer_box, fill=cvdAmber!10, draw=cvdAmber, above=of l2] (l3) {
+        {\color{cvdAmber!90!black}\textbf{\small 3. Virtual Machine and Runtime Level}}\\[3pt]
+        {\color{black!85}\scriptsize\textbf{Language Runtime Visibility \textbar\ GC \textbar\ JIT}}\\[2pt]
+        {\color{black!75}\scriptsize Examples: JVM events, object allocation, GC, middleware}
+    };
+    \node[layer_box, fill=cvdWine!10, draw=cvdWine, above=of l3] (l4) {
+        {\color{cvdWine!90!black}\textbf{\small 4. Application and Bytecode Level}}\\[3pt]
+        {\color{black!85}\scriptsize\textbf{High Semantic Richness \textbar\ Highest Execution Overhead}}\\[2pt]
+        {\color{black!75}\scriptsize Examples: In-code/bytecode probes, variables, Zipkin, SPADE}
+    };
+
+    \draw[-{Stealth[length=3.0mm, width=2.3mm]}, line width=1.4pt, draw=cvdWine]
+        ([xshift=-0.5cm]l1.south west) -- ([xshift=-0.5cm]l4.north west)
+        node[midway, above, rotate=90, font=\sffamily\bfseries\scriptsize, text=cvdWine!95!black] {
+            Semantic Richness \& Business Details
+        };
+    \draw[-{Stealth[length=3.0mm, width=2.3mm]}, line width=1.4pt, densely dashed, draw=cvdTeal]
+        ([xshift=0.5cm]l4.north east) -- ([xshift=0.5cm]l1.south east)
+        node[midway, above, rotate=-90, font=\sffamily\bfseries\scriptsize, text=cvdTeal!95!black] {
+            System Visibility \& Low Perturbation (Overhead)
+        };
+\end{tikzpicture}%
+}
+\caption{Hierarchy of instrumentation levels and observability trade-offs between semantic depth and performance perturbation.}
+\label{fig:instrumentation-hierarchy}
+\end{figure}
+
+\subsection{Hardware and Physical Host Level}
+Hardware-level instrumentation operates beneath the software stack to monitor physical resources, offering artifact-free observation and comprehensive state access. The LO-PHI (\textit{Low-Observable Physical Host Instrumentation}) system exemplifies hardware-based instrumentation for malware analysis, delivering physical machine introspection across non-volatile disk storage and volatile memory with zero software-based artifacts~\cite{spensky_2016}. Power and energy measurement constitute another vital hardware domain; Ilsche quantified the resource impact and overhead of physical power-consumption instrumentation across high-frequency HPC hardware counters~\cite{ilsche_2020}.
+
+\subsection{Kernel and Operating System Level}
+Kernel-level instrumentation provides visibility into system calls, process scheduling decisions, I/O operations, and OS resource allocation. DTrace, introduced by Cantrill et al.~\cite{cantrill_2004}, enables unified, safe dynamic instrumentation across both user-level and kernel-level software, exhibiting a strict ``zero probe effect'' when disabled while supporting tens of thousands of potential probe points. Modern eBPF (\textit{extended Berkeley Packet Filter}) frameworks advance this paradigm by executing sandboxed, verified programs directly within the OS kernel; Volpert et al.~\cite{volpert_2025} empirically quantify performance overhead differences between eBPF and SystemTap, guiding tool selection for production deployments.
+
+\subsection{Virtual Machine and Runtime Level}
+VM and runtime instrumentation targets the language execution layer, capturing managed-environment events such as garbage collection (GC), Just-In-Time (JIT) compilation, object allocation patterns, and thread synchronization locks opaque to the OS kernel. Ghanta~\cite{ghanta_2017} investigates layered observability architectures for JVM-based systems, quantifying response-time and CPU/memory trade-offs from VM instrumentation to production telemetry. Similarly, Reilly~\cite{reilly_2006} demonstrates middleware-based dynamic instrumentation injecting monitoring services at runtime without service interruption.
+
+\subsection{Application and Bytecode Level}
+Application and bytecode instrumentation inserts measurement points directly into source code or compiled bytecode, yielding the highest semantic richness at the highest execution overhead. Vysocký et al.~\cite{vysocky_2019} advocate selective instrumentation to isolate resource ``hot spots,'' while Wang et al.~\cite{wang_2025} enhance service observability through bytecode-level variable monitoring with static and dynamic activation. SPADE~\cite{brown_2003} correlates multi-layer monitoring data with application requests in a relational database, and Yang et al.~\cite{yang_2025} recently extended eBPF programmability to GPUs (\textit{eGPU}), linking multi-granularity instrumentation to visibility and latency trade-offs.
+
+\section{Impact on Observability and Performance (RQ02 \& RQ03)}
+\label{sec:impact}
+
+The choice of instrumentation level fundamentally determines which aspects of system behavior become observable and at what runtime cost. Following the inductive thematic coding described in Section~\ref{sec:methodology}.3, our synthesis of RQ02 and RQ03 is organized into six recurring analytical themes, consolidated in Table~\ref{tab:analise_comparativa} (which explicitly separates empirical performance overhead under RQ02 from dynamic mitigation and reconfiguration strategies under RQ03 across all $N=19$ studies).
+
+\begin{table}[htbp]
+\centering
+\caption{Comparative Mapping of Multi-Layer Instrumentation Studies Across RQ01, RQ02 (Overhead), and RQ03 (Mitigation) ($N=19$)}
+\label{tab:analise_comparativa}
+\scriptsize
+\renewcommand{\arraystretch}{1.05}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabularx}{\textwidth}{@{}L{1.75cm} L{2.00cm} Y L{2.35cm} L{2.45cm} L{2.75cm}@{}}
+\toprule
+\textbf{Layer / Scope (RQ01)} & \textbf{Tools / Proposals} & \textbf{Observability Characteristics (RQ01)} & \textbf{Performance Overhead (RQ02)} & \textbf{Mitigation \& Reconfiguration (RQ03)} & \textbf{Studies ($N=19$)} \\
+\midrule
+Hardware \& Physical Host & LO-PHI, HPC Power Counters & Physical memory/disk introspection; zero software artifacts; bus-level energy metrics. & Zero perturbation on target software; minimal hardware artifacts. & Off-target physical acquisition and dedicated hardware counters. & \cite{spensky_2016, ilsche_2020} \\
+\addlinespace[2pt]
+Kernel \& Operating System & DTrace, eBPF, SystemTap, 1Hz Sampling & Unified kernel/user-space tracing; syscall, scheduler, and I/O visibility. & Zero probe effect when disabled (DTrace); near-zero at 1Hz sampling; eBPF vs.\ SystemTap delta. & Dynamic on-demand probe toggling; in-kernel aggregation before export. & \cite{cantrill_2004, cantrill_2006, gregg_2019, brandt_2018, volpert_2025} \\
+\addlinespace[2pt]
+VM \& Runtime & Layered JVM, Dynamic Middleware & Object allocation, JIT compilation, GC pauses, and thread synchronization. & Variable CPU/latency overhead per runtime layer; high under always-on profiling. & Dynamic runtime injection without restarts; conditional layer activation. & \cite{reilly_2006, ghanta_2017} \\
+\addlinespace[2pt]
+Application \& Bytecode & SPADE, Zipkin, eGPU, Bytecode VarMon, App Tuning & Variable-level semantics, distributed request tracing, GPU telemetry, code hot spots. & Medium to high runtime intrusion and latency inflation under full fidelity. & Selective hot-spot probing; static/dynamic bytecode toggling; multi-granularity GPU probes. & \cite{brown_2003, vysocky_2019, marvis_2024, wang_2025, yang_2025} \\
+\addlinespace[2pt]
+Adaptive \& Cost-Aware & Cost-Aware, Adaptive Mon., MicroRCA, NEOS, EXIST, Dual-Gran. & Anomaly-steered profiling, zero-code OS correlation, dual-granularity cloud tracing. & Negligible steady-state baseline overhead; bounded conditional cost during incidents. & Budget-driven tier switching; anomaly-triggered fine tracing; up to 80\% code reduction. & \cite{mos_2004, wu_2020, haghshenas_2023, kumar_2023, ramesh_2025, wang_hou_2025} \\
+\addlinespace[2pt]
+Predictive Resilience & Cloud Resilience AIOps & Machine learning-assisted failure prediction and proactive anomaly mitigation. & Runtime overhead offloaded from app path to out-of-band predictive models. & Predictive escalation of telemetry collection prior to SLA violations. & \cite{jalukuri_2025} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Visibility Depth and Coverage}
+Kernel and OS instrumentation provides system-wide visibility into resource saturation, scheduling, and I/O patterns~\cite{cantrill_2004}. Conversely, application and bytecode instrumentation exposes variable-level semantic signals essential for profiling business logic~\cite{wang_2025, ghanta_2017}. Hardware introspection uncovers behavioral artifacts deliberately concealed from software observers~\cite{spensky_2016}. Combining these perspectives, multi-level systems like SPADE correlate physical resource metrics with high-level application transactions, enabling engineers to test performance hypotheses without repeated runs~\cite{brown_2003}.
+
+\subsection{Diagnostic Capabilities and Root Cause Localization}
+Different instrumentation tiers enable distinct classes of diagnostic investigation. Kernel tracing excels at diagnosing systemic performance anomalies; DTrace uncovered severe production bottlenecks in a 64-processor symmetric multiprocessor that preexisting tools missed~\cite{cantrill_2004, cantrill_2006}. In microservice architectures, distributed tracing via Zipkin reduces debugging time by isolating cross-service latency bottlenecks~\cite{marvis_2024}. For automated root cause analysis (RCA), MicroRCA localizes microservice faults by correlating application symptoms with OS resource metrics via an attributed anomaly graph, achieving 89\% accuracy and 97\% mean average precision without application code instrumentation~\cite{wu_2020}, while Mos's adaptive framework dynamically steers profiling toward degraded components~\cite{mos_2004}.
+
+\subsection{Data Granularity and Aggregation}
+Telemetry granularity—spanning coarse-grained summaries to fine-grained event traces—directly governs diagnostic effectiveness and overhead. Haghshenas et al.~\cite{haghshenas_2023} formalize coarse and fine tiers within a cost-aware framework, quantifying visibility vs.\ latency trade-offs. DTrace performs scalable aggregation directly in kernel space to avoid expensive user-space post-processing~\cite{cantrill_2004}; \textit{Enhanced Cloud Observability} pairs lightweight coarse logging for baseline monitoring with fine-grained tracing during incidents~\cite{ramesh_2025}; Brandt et al.~\cite{brandt_2018} show that 1Hz coarse sampling imposes negligible impact; and EXIST achieves ultra-low-overhead intra-service tracing in datacenters~\cite{wang_hou_2025}.
+
+\subsection{Static vs.\ Dynamic Instrumentation}
+Temporal binding—whether probes are permanently compiled (static) or toggled at runtime (dynamic)—fundamentally alters performance trade-offs. Static instrumentation imposes constant overhead throughout execution, restricting its use to offline audits~\cite{mos_2004}. Dynamic instrumentation enables runtime activation and deactivation: DTrace's zero probe effect when inactive allows tens of thousands of production probes at zero steady-state cost~\cite{cantrill_2004}, while Reilly's middleware~\cite{reilly_2006} and Wang et al.'s bytecode monitor~\cite{wang_2025} extend restart-free runtime injection to distributed services.
+
+\subsection{Overhead Quantification}
+Empirical overhead quantification is essential for informed production deployment. Volpert et al.~\cite{volpert_2025} benchmark eBPF against SystemTap, demonstrating substantial tool-dependent perturbation differences. Brandt et al.~\cite{brandt_2018} confirm near-zero runtime overhead under 1Hz coarse sampling, while Mos~\cite{mos_2004} converts overhead from constant to conditional by restricting fine profiling to anomalous periods. From an engineering-effort perspective, NEOS (\textit{Non-Intrusive Edge Observability Stack}) cuts manual code instrumentation by up to 80\%~\cite{kumar_2023}, whereas hardware-based LO-PHI trades implementation complexity for zero software-visible perturbation~\cite{spensky_2016}.
+
+\subsection{Adaptive and Cost-Aware Approaches}
+Adaptive and cost-aware strategies explicitly balance diagnostic information value against resource budgets. Haghshenas et al.~\cite{haghshenas_2023} link coarse and fine tiers to measurable latency and CPU budgets to optimize instrumentation configurations. By concentrating monitoring resources exclusively on degraded components or anomalous time windows~\cite{mos_2004, ramesh_2025}, adaptive architectures achieve superior global trade-offs compared to uniform static instrumentation.
+
+\section{Discussions, Future Work, and Threats to Validity}
+\label{sec:discussions}
+
+Synthesizing Table~\ref{tab:analise_comparativa} across our orthogonal axes highlights an important insight regarding \textbf{cross-domain transferability}: techniques developed in HPC (1Hz coarse sampling~\cite{brandt_2018}, physical power counters~\cite{ilsche_2020}) or OS kernels (DTrace~\cite{cantrill_2004}, eBPF~\cite{volpert_2025}) transfer effectively to cloud-native and collaborative microservice platforms when decoupled from application binaries, whereas bytecode- and VM-level mechanisms~\cite{ghanta_2017, wang_2025} remain runtime-specific and require careful scoping to avoid compounding latency across multi-hop, multi-team service chains.
+
+\subsection{Architectural Best Practices}
+Synthesizing the empirical evidence yields eight actionable best practices for balancing observability and performance:
+\begin{enumerate}
+    \item \textbf{Match instrumentation level to diagnostic need:} Instrument the coarsest layer providing the required signal to minimize data volume and intrusion~\cite{vysocky_2019} (kernel tracing for systemic bottlenecks~\cite{cantrill_2004}; bytecode/app probes for business-logic defects~\cite{wang_2025, marvis_2024}).
+    \item \textbf{Prefer dynamic over static instrumentation:} Dynamic frameworks preserve observability readiness while imposing zero steady-state overhead when inactive~\cite{cantrill_2004, reilly_2006}.
+    \item \textbf{Employ adaptive activation policies:} Trigger fine-grained probes only during anomalies or steer sampling toward degraded components~\cite{mos_2004, haghshenas_2023}.
+    \item \textbf{Leverage in-source aggregation:} Perform in-kernel or in-process aggregation to reduce exported telemetry volume and post-processing costs~\cite{cantrill_2004}.
+    \item \textbf{Adopt multi-level architectures:} Correlate physical saturation with application transactions across layers~\cite{ghanta_2017, brown_2003}.
+    \item \textbf{Apply cost-aware selection:} Explicitly model cost--benefit trade-offs under strict CPU and latency budgets~\cite{haghshenas_2023}.
+    \item \textbf{Use hardware introspection for artifact-free observation:} Leverage physical host instrumentation in security-critical anti-evasion scenarios~\cite{spensky_2016}.
+    \item \textbf{Implement tiered granularity:} Maintain lightweight coarse monitoring (e.g., 1Hz sampling~\cite{brandt_2018}) as a continuous baseline while reserving fine-grained tracing for targeted diagnostics~\cite{ramesh_2025, haghshenas_2023}.
+\end{enumerate}
+
+\subsection{Future Research Directions}
+Six promising avenues emerge from the corpus: (1) \textbf{Machine learning-driven adaptive instrumentation}, extending heuristic execution models~\cite{mos_2004} with predictive ML~\cite{jalukuri_2025} to anticipate when and where to intensify probing; (2) \textbf{Automated cross-layer causal inference}, advancing multi-level collection~\cite{ghanta_2017, brown_2003} toward automated cross-layer RCA; (3) \textbf{Instrumentation for emerging architectures}, extending eBPF and low-overhead tracing to GPUs~\cite{yang_2025} and heterogeneous accelerators; (4) \textbf{Standardization and open interoperability}, unifying open-source stacks (OpenTelemetry, Prometheus, Loki, Jaeger) as in NEOS~\cite{kumar_2023}; (5) \textbf{Formal verification of probe safety}, extending runtime checks~\cite{cantrill_2004} to guarantee non-interference in safety-critical systems; and (6) \textbf{Energy-aware instrumentation (GreenOps)}, building on physical power measurement~\cite{ilsche_2020} to optimize the energy footprint of telemetry pipelines.
+
+\subsection{Threats to Validity}
+\label{sec:validity}
+Following Wohlin et al.~\cite{wohlin_2012} and Cartaxo et al.~\cite{cartaxo_2018}: \textbf{Construct Validity:} Omitting synonyms such as \texttt{logging}, \texttt{performance penalty}, or \texttt{performance degradation} from the automated query may have excluded peripheral studies; we mitigated this through snowballing and \textit{Connected Papers} graph exploration ($+5$ studies). \textbf{Internal Validity:} Single-researcher title/abstract screening is a standard Rapid Review trade-off~\cite{cartaxo_2018}, mitigated via explicit IC/EC rules, paired full-text cross-validation and extraction, and audit-trailed \textit{Parsifal} logs. \textbf{Conclusion Validity:} Heterogeneous hardware/software benchmarks across the 19 studies precluded a statistical meta-analysis; we mitigated this through deductive--inductive thematic coding anchored in the Principle of Orthogonality~\cite{nickerson_2013}. \textbf{External Validity:} Our corpus spans 2003--2025 across four academic databases covering HPC, OS kernels, JVMs, microservices, and edge; transferring overhead figures across domains requires local empirical validation under target workloads.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+This Rapid Review synthesized 19 peer-reviewed primary studies (2003--2025) to characterize multi-layer instrumentation, its performance impact, and dynamic mitigation strategies in system observability. Directly addressing our three Research Questions:
+\begin{itemize}
+    \item \textbf{RQ01 (Instrumentation Levels):} Grounded in the Principle of Orthogonality~\cite{nickerson_2013}, instrumentation spans four spatial layers—Hardware/Physical Host, Kernel/OS, VM/Runtime, and Application/Bytecode—decoupled from temporal binding, granularity, and activation policies.
+    \item \textbf{RQ02 (Performance Impact):} Runtime perturbation increases sharply along the semantic hierarchy: hardware introspection imposes zero software perturbation~\cite{spensky_2016}, inactive DTrace probes achieve zero probe effect and 1Hz kernel sampling incurs near-zero overhead~\cite{cantrill_2004, brandt_2018}, whereas continuous runtime and bytecode tracing introduce medium-to-high CPU and latency overhead~\cite{ghanta_2017, wang_2025}.
+    \item \textbf{RQ03 (Dynamic Reconfiguration \& Best Practices):} Effective observability under resource budgets relies on dynamic runtime toggling, in-kernel aggregation, tiered dual-granularity monitoring, and anomaly-driven cost-aware controllers~\cite{mos_2004, haghshenas_2023, ramesh_2025}, distilled into eight architectural guidelines and six future research directions.
+\end{itemize}
+
+\section*{Declarations, Open Science, and Use of Generative AI}
+\textbf{Use of Generative AI:} Generative AI tools (Google Gemini and Grammarly) were utilized under direct author supervision solely for English grammatical polishing, text readability improvements, and assisting in the TikZ layout of Figure~\ref{fig:instrumentation-hierarchy}. No generative AI tools were used for database searches, study screening, eligibility decisions, data extraction, or scientific synthesis; the authors assume full responsibility for all content. \\
+\textbf{Open Science and Artifact Availability:} In alignment with Open Science and double-anonymous review policies, the complete replication package—comprising the Parsifal protocol, search logs, screening decisions, and the $N=19$ extraction matrix—is publicly available at \url{https://anonymous.4open.science/r/instrumentation-levels-observability-paper-9FCB/}.
+
+\bibliographystyle{sbc}
+\bibliography{references}
+
+\end{document}
